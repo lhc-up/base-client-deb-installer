@@ -1,0 +1,32 @@
+{
+    "name": "@base-client/deb-installer",
+    "version": "0.0.1",
+    "description": "在 Linux（Debian 系）桌面上安装 deb：系统安装器 → 终端窗口 → 静默安装（pkexec）",
+    "main": "src/index.js",
+    "files": [
+        "src",
+        "README.md"
+    ],
+    "engines": {
+        "node": ">=16.17"
+    },
+    "scripts": {
+        "lint": "eslint .",
+        "test": "vitest run",
+        "prepublishOnly": "npm run lint && npm test"
+    },
+    "keywords": [
+        "deb",
+        "dpkg",
+        "linux",
+        "installer",
+        "pkexec",
+        "electron"
+    ],
+    "license": "MIT",
+    "devDependencies": {
+        "eslint": "^10.12.0",
+        "eslint-plugin-n": "^18.4.1",
+        "vitest": "^2.1.9"
+    }
+}
