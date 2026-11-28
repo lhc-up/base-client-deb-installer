@@ -5,6 +5,12 @@
 适用于 Electron 等桌面客户端的大版本更新：客户端下载好新版本的 deb 后调用本包，把安装交给系统，然后自行退出。
 运行时只依赖 Node 内置模块，支持 Node 16.17 及以上（Electron 22 起）。
 
+```bash
+npm i @base-client/deb-installer
+```
+
+验证情况：待测试机验证（计划覆盖 openKylin 1.0.1 x64、麒麟 V10 SP1 arm64、Loongnix 20 loongarch64）。
+
 ## 函数
 
 | 类型 | 函数 | 做什么 |

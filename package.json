@@ -1,6 +1,6 @@
 {
     "name": "@base-client/deb-installer",
-    "version": "0.0.1",
+    "version": "0.1.0",
     "description": "在 Linux（Debian 系）桌面上安装 deb：系统安装器 → 终端窗口 → 静默安装（pkexec）",
     "main": "src/index.js",
     "files": [
@@ -23,7 +23,18 @@
         "pkexec",
         "electron"
     ],
+    "author": "lhc-up",
     "license": "MIT",
+    "repository": {
+        "type": "git",
+        "url": "git+https://github.com/lhc-up/base-client-deb-installer.git"
+    },
+    "homepage": "https://github.com/lhc-up/base-client-deb-installer#readme",
+    "bugs": "https://github.com/lhc-up/base-client-deb-installer/issues",
+    "publishConfig": {
+        "access": "public",
+        "registry": "https://registry.npmjs.org/"
+    },
     "devDependencies": {
         "eslint": "^10.12.0",
         "eslint-plugin-n": "^18.4.1",
