@@ -1,6 +1,6 @@
 {
     "name": "@base-client/deb-installer",
-    "version": "0.1.0",
+    "version": "0.1.1",
     "description": "在 Linux（Debian 系）桌面上安装 deb：系统安装器 → 终端窗口 → 静默安装（pkexec）",
     "main": "src/index.js",
     "files": [

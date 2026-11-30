@@ -131,14 +131,25 @@ if (result.started) {
 参数写法按**实际指向的程序**决定（例如统信的 `x-terminal-emulator` 指向 deepin 终端，只支持 `-e`）；带标题的写法启动失败时去掉标题重试；
 一个终端启动失败就试下一个。
 
-终端里执行 `bash <安装脚本> <参数…>`：需要 root 的部分合成一次 `pkexec /bin/bash -c 'dpkg -i "$1" || apt-get install -f -y'`，
+终端里执行 `bash <安装脚本> <参数文件>`：需要 root 的部分合成一次 `pkexec /bin/bash -c 'dpkg -i "$1" || apt-get install -f -y'`，
 只弹一次密码框；按 `dpkg-query` 核对装上的版本判断成败；成功显示提示后 3 秒关闭，失败、未授权时等回车才关；忽略关闭窗口的信号。
 
 ### 静默
 
 与调用方脱离的后台脚本执行同样的 `pkexec` 安装与核对，结果写入 `resultFile`，设置了 `relaunch` 时随后以当前用户身份执行它。
-由后台脚本完成，是因为 deb 的安装前脚本可能结束调用方（如 `pkill -f <包名>`），调用方原地等待会被中断。
-`relaunch` 经环境变量传给脚本，不出现在命令行里，避免被这类 `pkill` 误杀。没有 `pkexec` 时返回 `no-pkexec`。
+由后台脚本完成，是因为 deb 的安装前脚本可能结束调用方（如 `pkill -f <包名>`），调用方原地等待会被中断。没有 `pkexec` 时返回 `no-pkexec`。
+
+### 命令行里不带包名与路径（终端、静默）
+
+deb 的安装前脚本可能按命令行结束进程（如 `pkill -f <包名>`）。安装期间运行的安装脚本、`pkexec`、`dpkg`，命令行里如果出现包名或含包名的路径
+（`debPath`、`logFile`、`resultFile`、`relaunch` 都可能含），会在安装过程中被结束。因此终端与静默两种方式：
+
+- 包名、版本、路径、提示文案、`relaunch` 写在工作目录（`/tmp/bc-deb-installer-XXXX/`）的参数文件里，命令行只有 `bash <脚本> <参数文件>`；
+- 交给 `dpkg` 的是工作目录里指向安装包的链接 `package.deb`；终端里写日志用 `tee -a /dev/fd/3`。
+
+0.1.0 把这些放在命令行里：静默安装时安装能完成，但后台脚本被结束，结果文件没写、客户端没有重新启动（2026-11 统信 UOS、麒麟 V10 实测）。
+
+系统安装器方式的命令行里是 `debPath` 本身（安装器要用它显示包信息），调用方给的路径不要含包名。
 
 ## 启动判断
 
@@ -165,4 +176,4 @@ if (result.started) {
 | 统信 UOS 20 Pro（arm64） | `deepin-deb-installer` 通过 | `x-terminal-emulator`（deepin default-terminal）通过 | 通过 |
 | 龙芯 Loongnix 20 | 停用 | `x-terminal-emulator`（mate-terminal.wrapper）通过 | 通过 |
 
-静默安装尚未在真机上验证。
+静默安装：0.1.0 在统信 UOS 20 Pro、麒麟 V10 SP1（arm64）上，取消（未授权）时结果与重新启动正常；成功时安装完成，但结果文件没写、没有重新启动（见上文「命令行里不带包名与路径」，0.1.1 修复，待测试机验证）。

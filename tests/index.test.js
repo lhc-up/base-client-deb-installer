@@ -19,6 +19,7 @@ function kylinSystem(extra = {}) {
         runResults: { ...debInfo(), 'xdg-mime query default': { stdout: 'kylin-installer.desktop\n' }, ...extra.runResults },
         launchResults: extra.launchResults,
         platform: extra.platform,
+        symlinkError: extra.symlinkError,
     });
 }
 
@@ -128,9 +129,24 @@ describe('installInTerminal', () => {
         expect(result).toMatchObject({ started: true, method: 'terminal', program: '/usr/bin/x-terminal-emulator' });
         const [call] = fake.calls.launch;
         expect(call.args.slice(0, 4)).toEqual(['-T', '安装更新', '-e', 'bash']);
-        expect(call.args.slice(5)).toEqual([DEB, 'questionaire', '2.8.0', result.logFile, 'pkexec']);
+        expect(call.args.slice(4)).toEqual(['/tmp/bc-deb-installer-1/install-terminal.sh', '/tmp/bc-deb-installer-1/params.sh']);
         expect(fake.store[call.args[4]]).toContain('pkexec /bin/bash -c');
-        expect(call.options.env.BC_DEB_MSG_FAILED).toBe('安装失败，请根据以上信息分析原因。');
+        const params = fake.store['/tmp/bc-deb-installer-1/params.sh'];
+        expect(params).toContain("deb='/tmp/bc-deb-installer-1/package.deb'");
+        expect(params).toContain("pkg='questionaire'");
+        expect(params).toContain("ver='2.8.0'");
+        expect(params).toContain(`logfile='${result.logFile}'`);
+        expect(params).toContain("elevate='pkexec'");
+        expect(params).toContain("msg_failed='安装失败，请根据以上信息分析原因。'");
+        expect(fake.calls.symlink).toEqual([[DEB, '/tmp/bc-deb-installer-1/package.deb']]);
+    });
+
+    it('命令行里不出现包名与调用方给的路径（安装前脚本 pkill -f <包名> 不会结束安装脚本）', async () => {
+        use(kylinSystem({ files: { '/home/user/.config/questionaire/installer.deb': 'deb' } }));
+        await api.installInTerminal({ debPath: '/home/user/.config/questionaire/installer.deb', logFile: '/home/user/.config/questionaire/install.log' });
+        const commandLine = fake.calls.launch[0].args.join(' ');
+        expect(commandLine).not.toContain('questionaire');
+        expect(commandLine).not.toContain('/home/user');
     });
 
     it('指向 deepin 的 default-terminal：只用 -e，不带标题', async () => {
@@ -166,7 +182,7 @@ describe('installInTerminal', () => {
         });
         use(noPkexec());
         await api.installInTerminal({ debPath: DEB });
-        expect(fake.calls.launch[0].args.at(-1)).toBe('sudo');
+        expect(fake.store['/tmp/bc-deb-installer-1/params.sh']).toContain("elevate='sudo'");
         use(noPkexec());
         expect(await api.installInTerminal({ debPath: DEB, allowSudo: false })).toMatchObject({ reason: 'no-pkexec' });
     });
@@ -181,13 +197,14 @@ describe('installInTerminal', () => {
         });
         const [call] = fake.calls.launch;
         expect(call.args.slice(0, 4)).toEqual(['--t', '更新', '--run', 'bash']);
-        expect(call.options.env.BC_DEB_MSG_FAILED).toBe('失败了');
-        expect(call.options.env.BC_DEB_MSG_SUCCESS).toBe('安装完成，3 秒后关闭');
+        const params = fake.store['/tmp/bc-deb-installer-1/params.sh'];
+        expect(params).toContain("msg_failed='失败了'");
+        expect(params).toContain("msg_success='安装完成，3 秒后关闭'");
     });
 });
 
 describe('installSilently', () => {
-    it('后台执行 bash 脚本；relaunch 经环境变量传入，不出现在命令行里', async () => {
+    it('后台执行 bash 脚本；参数（含 relaunch）写在参数文件里，命令行里只有脚本与参数文件', async () => {
         use(kylinSystem());
         const result = await api.installSilently({
             debPath: DEB,
@@ -196,10 +213,32 @@ describe('installSilently', () => {
         expect(result).toMatchObject({ started: true, method: 'silent', program: 'pkexec' });
         const [call] = fake.calls.launch;
         expect(call.file).toBe('bash');
-        expect(call.args.slice(1)).toEqual([DEB, 'questionaire', '2.8.0', result.logFile, result.resultFile]);
-        expect(call.args.join(' ')).not.toContain('/usr/bin/questionaire');
-        expect(call.options.env.BC_DEB_RELAUNCH_COMMAND).toBe('/usr/bin/questionaire');
-        expect(call.options.env.BC_DEB_RELAUNCH_ARGS).toBe('--from-update\nx');
+        expect(call.args).toEqual(['/tmp/bc-deb-installer-1/install-silent.sh', '/tmp/bc-deb-installer-1/params.sh']);
+        const params = fake.store['/tmp/bc-deb-installer-1/params.sh'];
+        expect(params).toContain("deb='/tmp/bc-deb-installer-1/package.deb'");
+        expect(params).toContain("pkg='questionaire'");
+        expect(params).toContain(`resultfile='${result.resultFile}'`);
+        expect(params).toContain("relaunch_command='/usr/bin/questionaire'");
+        expect(params).toContain("relaunch_args=('--from-update' 'x')");
+    });
+
+    it('命令行里不出现包名与调用方给的路径（2026-11 实测：带包名时安装成功但结果文件没写、客户端没有重新启动）', async () => {
+        use(kylinSystem({ files: { '/home/user/.config/questionaire/installer.deb': 'deb' } }));
+        await api.installSilently({
+            debPath: '/home/user/.config/questionaire/installer.deb',
+            resultFile: '/home/user/.config/questionaire/UserData/Packages/.install-result.json',
+            relaunch: { command: '/usr/bin/questionaire' },
+        });
+        const commandLine = fake.calls.launch[0].args.join(' ');
+        expect(commandLine).not.toContain('questionaire');
+        expect(commandLine).not.toContain('/home/user');
+    });
+
+    it('建不了安装包链接：使用原路径并记警告', async () => {
+        use(kylinSystem({ symlinkError: 'EPERM' }));
+        const result = await api.installSilently({ debPath: DEB });
+        expect(result.started).toBe(true);
+        expect(fake.store['/tmp/bc-deb-installer-1/params.sh']).toContain(`deb='${DEB}'`);
     });
 
     it('没有 pkexec：no-pkexec', async () => {

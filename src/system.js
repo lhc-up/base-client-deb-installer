@@ -136,6 +136,7 @@ module.exports = {
     makeWorkDir,
     readFile: file => fs.readFileSync(file, 'utf8'),
     writeFile: (file, content) => fs.writeFileSync(file, content),
+    symlink: (target, file) => fs.symlinkSync(target, file),
     exists: file => fs.existsSync(file),
     platform: () => process.platform,
     env: () => process.env,

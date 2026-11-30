@@ -6,7 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 
 const require = createRequire(import.meta.url);
-const { TERMINAL_SCRIPT, SILENT_SCRIPT } = require('../src/scripts.js');
+const { TERMINAL_SCRIPT, SILENT_SCRIPT, paramsFile } = require('../src/scripts.js');
 const { parseDesktopEntry, splitExec, buildCommand } = require('../src/installer.js');
 
 function bashAvailable() {
@@ -43,9 +43,19 @@ describe('安装脚本', () => {
         expect(SILENT_SCRIPT).not.toMatch(/questionaire|\/tmp\//);
     });
 
-    it('静默脚本：结果写成 JSON，relaunch 来自环境变量并以 setsid 启动', () => {
+    it('静默脚本：结果写成 JSON，relaunch 来自参数文件并以 setsid 启动', () => {
         expect(SILENT_SCRIPT).toContain('"status":"%s"');
-        expect(SILENT_SCRIPT).toContain('setsid "$BC_DEB_RELAUNCH_COMMAND"');
+        expect(SILENT_SCRIPT).toContain('setsid "$relaunch_command" "${relaunch_args[@]}"');
+    });
+
+    it('两个脚本都从参数文件读取参数（命令行只有参数文件路径）', () => {
+        for (const script of [TERMINAL_SCRIPT, SILENT_SCRIPT]) {
+            expect(script.split('\n')[1]).toBe('source "$1"');
+        }
+    });
+
+    it('参数文件：字符串与数组按 bash 单引号规则转义', () => {
+        expect(paramsFile({ a: "it's", b: ['x y', "z'"], c: undefined })).toBe("a='it'\\''s'\nb=('x y' 'z'\\''')\n");
     });
 });
 

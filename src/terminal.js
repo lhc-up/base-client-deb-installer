@@ -6,7 +6,8 @@
  */
 // 只在 Linux 上运行，统一按 POSIX 路径处理（也让测试在其他系统上结果一致）
 const path = require('path').posix;
-const { TERMINAL_SCRIPT, messageEnv } = require('./scripts');
+const { TERMINAL_SCRIPT, paramsFile, messageParams } = require('./scripts');
+const { linkDeb } = require('./workdir');
 
 /** 查找顺序：Debian 系的标准入口 → 各桌面的终端 → xterm 兜底 */
 const DEFAULT_TERMINAL_ORDER = [
@@ -137,8 +138,18 @@ async function runInTerminal(opts, deb, sys) {
     const scriptFile = path.join(workDir, 'install-terminal.sh');
     sys.writeFile(scriptFile, TERMINAL_SCRIPT);
     const logFile = opts.logFile || path.join(workDir, 'install.log');
-    const command = ['bash', scriptFile, opts.debPath, deb.packageName, deb.version, logFile, elevate];
-    const scriptEnv = { ...env, ...messageEnv(opts.messages) };
+    const paramsPath = path.join(workDir, 'params.sh');
+    sys.writeFile(paramsPath, paramsFile({
+        deb: linkDeb(workDir, opts, sys),
+        pkg: deb.packageName,
+        ver: deb.version,
+        logfile: logFile,
+        elevate,
+        ...messageParams(opts.messages),
+    }));
+    // 命令行里只有工作目录下的固定文件名，见 scripts.js 开头的说明
+    const command = ['bash', scriptFile, paramsPath];
+    logger.info('[deb-installer] 终端安装', { debPath: opts.debPath, packageName: deb.packageName, version: deb.version, logFile, elevate });
     const { order, styles, overridden } = mergeTerminals(opts.terminals);
     let lastFailure = null;
     for (const name of order) {
@@ -147,7 +158,7 @@ async function runInTerminal(opts, deb, sys) {
             continue;
         }
         const style = styleFor(name, sys.realpath(program), styles, overridden);
-        const launched = await launchInTerminal(program, style, command, opts, sys, scriptEnv);
+        const launched = await launchInTerminal(program, style, command, opts, sys, env);
         if (launched.ok) {
             logger.info('[deb-installer] 已在终端中开始安装', program);
             return { started: true, program, logFile };

@@ -11,8 +11,9 @@ function createFakeSystem({
     env = {},
     runResults = {},
     launchResults = [],
+    symlinkError = null,
 } = {}) {
-    const calls = { run: [], launch: [], write: [] };
+    const calls = { run: [], launch: [], write: [], symlink: [] };
     const store = { ...files };
     const execSet = new Set(executables);
     const launchQueue = launchResults.slice();
@@ -33,6 +34,13 @@ function createFakeSystem({
         writeFile: (file, content) => {
             store[file] = content;
             calls.write.push(file);
+        },
+        symlink: (target, file) => {
+            if (symlinkError) {
+                throw new Error(symlinkError);
+            }
+            store[file] = `-> ${target}`;
+            calls.symlink.push([target, file]);
         },
         makeWorkDir: prefix => {
             workDirCount += 1;
